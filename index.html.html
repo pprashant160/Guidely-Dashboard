@@ -1,0 +1,263 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guidely analytics dashboard</title><meta name="claude:search" content="Guidely attempts dashboard. Shows DOD, Mock, Live Test and Practice attempts and unique students with day, week and month comparisons, daily charts, and a Refresh button that reloads the latest numbers from a Google Sheet."></head><body>
+
+<style>
+/* Layout: header bar, two tabs, KPI cards, charts, summary tables. Brand magenta from the Guidely logo. */
+:root{--bg:#f7f4f8;--card:#fff;--fg:#24132b;--mut:#6d5f74;--line:#e7dfea;--brand:#9c1785;--btn:#9c1785;--s1:#b0188f;--s2:#2a78d6;--s3:#b07800;--up:#0a7a3d;--dn:#c0262d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150e19;--card:#1f1624;--fg:#f3ecf6;--mut:#b3a4bb;--line:#362a3d;--brand:#e06ac9;--s1:#d6459f;--s2:#3987e5;--s3:#b98100;--up:#4cc985;--dn:#ff7b80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#150e19;--card:#1f1624;--fg:#f3ecf6;--mut:#b3a4bb;--line:#362a3d;--brand:#e06ac9;--s1:#d6459f;--s2:#3987e5;--s3:#b98100;--up:#4cc985;--dn:#ff7b80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;margin:0}
+.w{max-width:1100px;margin:auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header,.bar,.tabs,.leg{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header{justify-content:space-between}
+.logo{background:#fff;border-radius:10px;padding:6px 10px;display:flex}.logo img{height:40px}
+button,select,input,.up{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:600}
+button:disabled{opacity:.6;cursor:progress}
+.tabs{border-bottom:1px solid var(--line);gap:0}.tabs button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;font-weight:600;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--brand);border-color:var(--brand)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+h2{font-size:17px;margin:8px 0 0}h3{font-size:14px;margin:0 0 8px}
+.mut{color:var(--mut);font-size:12px}.err{color:var(--dn)}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.big{font-size:28px;font-weight:700}.up_{color:var(--up)}.dn_{color:var(--dn)}
+.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.sc{overflow:auto;max-height:440px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:var(--card);font-size:12px;color:var(--mut)}
+td small{display:block;color:var(--mut);font-size:11px}
+svg{width:100%;display:block;overflow:visible;touch-action:pan-y}svg text{fill:var(--mut);font-size:11px}svg text.val{fill:var(--fg);font-size:14px;font-weight:700}
+.leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:4px}
+.tip{min-height:34px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.tile{background:var(--bg);border-radius:10px;padding:12px;text-align:center}.tile small{display:block;color:var(--mut);font-weight:600;letter-spacing:.04em;font-size:11px;text-transform:uppercase}.tile b{font-size:22px}
+.chip{border:2px solid;border-radius:8px;padding:2px 9px;color:var(--fg)}.chip b{font-size:16px;margin-left:4px}
+</style>
+<div class="w">
+<header>
+ <div class="bar"><span class="logo"><img alt="Guidely" src="data:image/png;base64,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"></span><strong style="font-size:18px">Analytics Dashboard</strong></div>
+ <div class="bar">
+  <button id="refresh" class="primary" type="button">↻ Refresh</button>
+  <button id="theme" type="button"></button>
+  <label class="mut">Data till <input type="date" id="asof"></label>
+  <label class="up">Upload .xlsx<input type="file" id="file" accept=".xlsx" hidden></label>
+ </div>
+</header>
+<div class="mut" id="status" role="status"></div>
+<nav class="tabs" role="tablist"><button role="tab" id="t0">Overall Attempts</button><button role="tab" id="t1">Product wise Attempt</button></nav>
+<main id="main" style="display:flex;flex-direction:column;gap:14px"></main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ---- Config: change the sheet id here if you ever move to a new Google Sheet ----
+const CFG={id:"1SoE5EuvEIe7VA7DQyL-i9woFeZFHncDg3lJ2_1F2Blc",tabs:["DOD Attempt","Mock Attempt","Live Test Attempt","Practice Attempt"]};
+const PRODUCTS=CFG.tabs.slice(1),KEY="guidely-v2";
+let data={"DOD Attempt":[["2026-10-01",66,102],["2026-10-02",61,106],["2026-10-03",45,60],["2026-10-04",23,44],["2026-10-05",48,70],["2026-10-06",61,89],["2026-10-07",42,71],["2026-10-08",34,58],["2026-10-09",29,40],["2026-10-10",28,42],["2026-10-11",28,36],["2026-10-12",39,60],["2026-10-13",43,93],["2026-10-14",33,47],["2026-10-15",27,43],["2026-10-16",24,36],["2026-10-17",23,34],["2026-10-18",13,19],["2026-10-19",18,26],["2026-10-20",23,39],["2026-10-21",23,40],["2026-10-22",24,25],["2026-10-23",23,36],["2026-10-24",25,41],["2026-10-25",11,11],["2026-10-26",25,36],["2026-10-27",18,41],["2026-10-28",11,12],["2026-10-29",9,10],["2026-10-30",26,29],["2026-10-31",29,41],["2026-11-01",33,48],["2026-11-02",55,84],["2026-11-03",52,98],["2026-11-04",48,70],["2026-11-05",34,51],["2026-11-06",33,53],["2026-11-07",31,49],["2026-11-08",20,42],["2026-11-09",27,46],["2026-11-10",36,76],["2026-11-11",36,61],["2026-11-12",44,67],["2026-11-13",50,93],["2026-11-14",36,60],["2026-11-15",21,43],["2026-11-16",34,67],["2026-11-17",34,60],["2026-11-18",43,63],["2026-11-19",51,73],["2026-11-20",30,72],["2026-11-21",29,46],["2026-11-22",33,73],["2026-11-23",49,89],["2026-11-24",39,77],["2026-11-25",49,87],["2026-11-26",72,163],["2026-11-27",64,121],["2026-11-28",56,100],["2026-11-29",54,95],["2026-11-30",47,97],["2026-12-01",65,134],["2026-12-02",69,162],["2026-12-03",55,135],["2026-12-04",75,159],["2026-12-05",50,102],["2026-12-06",43,75],["2026-12-07",55,96],["2026-12-08",72,133],["2026-12-09",73,122],["2026-12-10",72,136],["2026-12-11",62,106],["2026-12-12",61,106],["2026-12-13",52,101],["2026-12-14",82,150],["2026-12-15",78,157],["2026-12-16",63,121]]},updated="built-in snapshot (click Refresh for live data)",asof,userAsof=false,tab=0,product=0,charts=[],bars=[],busy=false,errMsg="";
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.data){data=s.data;updated=s.updated}}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.toISOString().slice(0,10),dt=s=>new Date(s+"T00:00:00Z");
+const add=(s,n)=>{const d=dt(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const fmtD=s=>dt(s).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"});
+const rng=(a,b)=>a==b?fmtD(a):fmtD(a)+" – "+fmtD(b);
+const mName=m=>dt(m+"-01").toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"});
+const lastDay=m=>{const d=dt(m+"-01");return iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)))};
+const prevM=s=>{const d=dt(s),y=d.getUTCFullYear(),m=d.getUTCMonth(),l=new Date(Date.UTC(y,m,0)).getUTCDate();return iso(new Date(Date.UTC(y,m-1,Math.min(d.getUTCDate(),l))))};
+const mon=s=>add(s,-((dt(s).getUTCDay()+6)%7));
+const num=v=>v==null?"—":Number(v).toLocaleString("en-IN");
+function sum(rows,a,b){const r=rows.filter(x=>x[0]>=a&&x[0]<=b);return r.length?{u:r.reduce((s,x)=>s+x[1],0),a:r.reduce((s,x)=>s+x[2],0),n:r.length}:null}
+function delta(c,p){if(c==null||!p)return '<span class="mut">—</span>';const v=(c-p)/p*100;return `<span class="${v>=0?"up_":"dn_"}">${v>=0?"▲":"▼"} ${Math.abs(v).toFixed(1)}%</span>`}
+const table=(head,body)=>`<div class="sc"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+const card=(t,inner,note)=>`<div class="card"><h3>${t}</h3>${inner}${note?`<div class="mut" style="margin-top:8px">${note}</div>`:""}</div>`;
+
+// ---- Comparisons (same-day-last-month, WOW, MOM) ----
+function periods(rows){
+ const d=asof,pd=prevM(d),ms=d.slice(0,8)+"01",pms=pd.slice(0,8)+"01";
+ return [
+  {name:"Day vs same date last month",c:sum(rows,d,d),p:sum(rows,pd,pd),cl:fmtD(d),pl:fmtD(pd)},
+  {name:"WOW (last 7 days)",c:sum(rows,add(d,-6),d),p:sum(rows,add(d,-13),add(d,-7)),cl:rng(add(d,-6),d),pl:rng(add(d,-13),add(d,-7))},
+  {name:"MOM (month to date)",c:sum(rows,ms,d),p:sum(rows,pms,pd),cl:rng(ms,d),pl:rng(pms,pd)}];
+}
+function kpis(rows){return '<div class="kpis">'+periods(rows).map(p=>`<div class="card"><h3>${p.name}</h3><div class="mut">${p.cl} vs ${p.pl}</div>`+
+ [["Attempts","a"],["Unique students","u"]].map(([l,k])=>`<div style="margin-top:8px"><div class="mut">${l}</div><span class="big">${num(p.c&&p.c[k])}</span> ${delta(p.c&&p.c[k],p.p&&p.p[k])}<div class="mut">Previous: ${num(p.p&&p.p[k])}</div></div>`).join("")+"</div>").join("")+"</div>"}
+
+// ---- Month-wise and Week-wise summaries (partial periods compare with the same number of days before) ----
+function monthTable(rows){
+ const ms=[...new Set(rows.filter(r=>r[0]<=asof).map(r=>r[0].slice(0,7)))].sort().reverse();
+ return card("Month-wise Summary",table(["Month","Days","Attempts","Δ MOM","Unique students*","Δ MOM","Avg attempts / day"],ms.map(m=>{
+  const s0=m+"-01",ld=lastDay(m),e=ld<asof?ld:asof,full=e==ld,c=sum(rows,s0,e);
+  const pm=prevM(s0).slice(0,7),p=sum(rows,pm+"-01",full?lastDay(pm):prevM(e));
+  return `<tr><td>${mName(m)}${full?"":" (partial)"}<small>${rng(s0,e)}</small></td><td>${c.n}</td><td>${num(c.a)}</td><td>${delta(c.a,p&&p.a)}</td><td>${num(c.u)}</td><td>${delta(c.u,p&&p.u)}</td><td>${(c.a/c.n).toFixed(1)}</td></tr>`}).join("")),
+ "Weeks and months still in progress are compared with the same number of days in the previous period.");
+}
+function weekTable(rows){
+ const ws=[...new Set(rows.filter(r=>r[0]<=asof).map(r=>mon(r[0])))].sort().reverse().slice(0,12);
+ return card("Week-wise Summary (Mon–Sun, last 12 weeks)",table(["Week","Days","Attempts","Δ WOW","Unique students*","Δ WOW","Avg attempts / day"],ws.map(w=>{
+  const e=add(w,6)<asof?add(w,6):asof,days=Math.round((dt(e)-dt(w))/864e5)+1,c=sum(rows,w,e),ps=add(w,-7),p=sum(rows,ps,add(ps,days-1));
+  if(!c)return"";
+  return `<tr><td>${rng(w,e)}${days<7?" (partial)":""}</td><td>${days}</td><td>${num(c.a)}</td><td>${delta(c.a,p&&p.a)}</td><td>${num(c.u)}</td><td>${delta(c.u,p&&p.u)}</td><td>${(c.a/c.n).toFixed(1)}</td></tr>`}).join("")),
+ "* Unique students for a week or month is the sum of daily unique counts, so a student active on several days is counted more than once.");
+}
+function dodTable(rows){
+ const map=Object.fromEntries(rows.map(r=>[r[0],r]));
+ return card("Day on day detail",table(["Date","Unique students","Δ DOD","Δ last month","Attempts","Δ DOD","Δ last month"],rows.filter(r=>r[0]<=asof).reverse().map(r=>{const y=map[add(r[0],-1)],p=map[prevM(r[0])];return `<tr><td>${fmtD(r[0])}</td><td>${num(r[1])}</td><td>${delta(r[1],y&&y[1])}</td><td>${delta(r[1],p&&p[1])}</td><td>${num(r[2])}</td><td>${delta(r[2],y&&y[2])}</td><td>${delta(r[2],p&&p[2])}</td></tr>`}).join("")),"Δ last month compares with the same date in the previous month.");
+}
+
+// ---- Charts with hover highlight ----
+function chart(title,labels,series,id,dayLabel){
+ charts.push({labels,series,id,dayLabel});
+ return `<div class="card"><h3>${title}</h3><div class="leg mut">${series.map(s=>`<span><i style="background:var(${s.col})"></i>${esc(s.name)}</span>`).join("")}</div><svg id="${id}" role="img" aria-label="${esc(title)}"></svg><div class="tip mut" id="${id}tip">Hover over the graph to see values</div></div>`}
+function draw({labels,series,id,dayLabel}){
+ const el=$(id),W=Math.max(el.clientWidth,260),H=220,L=34,B=22,T=14,R=8,n=labels.length;
+ const max=Math.max(1,...series.flatMap(s=>s.v.filter(v=>v!=null))),step=Math.pow(10,Math.floor(Math.log10(max/4||1))),st=[1,2,5,10].map(k=>k*step).find(k=>k*4>=max),top=st*4;
+ const x=i=>L+(n>1?i*(W-L-R)/(n-1):(W-L-R)/2),y=v=>T+(H-T-B)*(1-v/top);
+ let o="";for(let k=0;k<=4;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${y(k*st)}" y2="${y(k*st)}" stroke="var(--line)"/><text x="${L-6}" y="${y(k*st)+4}" text-anchor="end">${+(k*st).toFixed(1)}</text>`;
+ const every=Math.ceil(n/Math.max(2,Math.floor(W/70)));
+ labels.forEach((l,i)=>{if(i%every==0)o+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${esc(l)}</text>`});
+ series.forEach(s=>{let d="",pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+x(i)+" "+y(v);pen=true});o+=`<path d="${d}" fill="none" stroke="var(${s.col})" stroke-width="2" stroke-linejoin="round"/>`});
+ o+=`<line id="${id}x" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="4 3" visibility="hidden"/><g id="${id}h" pointer-events="none"></g><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/>`;
+ el.setAttribute("viewBox",`0 0 ${W} ${H}`);el.innerHTML=o;
+ const hint="Hover over the graph to see values";
+ el.onpointermove=el.onpointerdown=e=>{
+  const px=e.clientX-el.getBoundingClientRect().left,i=Math.max(0,Math.min(n-1,Math.round((px-L)/((W-L-R)/Math.max(1,n-1)))));
+  const c=$(id+"x");c.setAttribute("x1",x(i));c.setAttribute("x2",x(i));c.setAttribute("visibility","visible");
+  const pts=series.map(s=>({s,v:s.v[i]})).filter(p=>p.v!=null).map(p=>({...p,y:y(p.v)})).sort((a,b)=>a.y-b.y);
+  let ly=-99;pts.forEach(p=>{p.ly=ly=Math.max(p.y,ly+24,12)});
+  const left=x(i)>W-90;
+  $(id+"h").innerHTML=pts.map(p=>{const txt=num(p.v),w=txt.length*9+16,bx=left?x(i)-w-10:x(i)+10;
+   return `<circle cx="${x(i)}" cy="${p.y}" r="6" fill="var(${p.s.col})" stroke="var(--card)" stroke-width="2"/><rect x="${bx}" y="${p.ly-12}" width="${w}" height="24" rx="6" fill="var(--card)" stroke="var(${p.s.col})" stroke-width="2"/><text class="val" x="${bx+w/2}" y="${p.ly+5}" text-anchor="middle">${txt}</text>`}).join("");
+  $(id+"tip").innerHTML=`<b>${esc(dayLabel?"Day "+labels[i]:labels[i])}</b>`+series.map(s=>`<span class="chip" style="border-color:var(${s.col})">${esc(s.name)} <b>${num(s.v[i])}</b></span>`).join("");
+ };
+ el.onpointerleave=e=>{if(e.pointerType=="touch")return;$(id+"x").setAttribute("visibility","hidden");$(id+"h").innerHTML="";$(id+"tip").textContent=hint};
+}
+function byMonth(rows,key,title,id){
+ const months=[...new Set(rows.map(r=>r[0].slice(0,7)))].filter(m=>m<=asof.slice(0,7)).sort().slice(-3).reverse(),cols=["--s1","--s2","--s3"],days=[...Array(31)].map((_,i)=>String(i+1));
+ return chart(title,days,months.map((m,j)=>{const map={};rows.forEach(r=>{if(r[0].startsWith(m)&&r[0]<=asof)map[+r[0].slice(8)]=r[key]});return{name:mName(m),col:cols[j],v:days.map(d=>map[+d]??null)}}),id,true)}
+function trend(rows,id){const r=rows.filter(x=>x[0]<=asof);return chart("Daily trend",r.map(x=>fmtD(x[0])),[{name:"Attempts",col:"--s1",v:r.map(x=>x[2])},{name:"Unique students",col:"--s2",v:r.map(x=>x[1])}],id)}
+
+// ---- Two single-series bar charts: last 6 months of Attempts, last 6 months of Unique students ----
+const kfmt=v=>v>=1e6?+(v/1e6).toFixed(2)+"M":v>=1e3?+(v/1e3).toFixed(1)+"K":String(+v.toFixed(0));
+function monthBars(rows,id,key,name,col){
+ const ms=[...new Set(rows.filter(r=>r[0]<=asof).map(r=>r[0].slice(0,7)))].sort().slice(-6);
+ const items=ms.map(m=>{const ld=lastDay(m),e=ld<asof?ld:asof,c=sum(rows,m+"-01",e);return{m,e,full:e==ld,v:key==2?c.a:c.u,short:dt(m+"-01").toLocaleDateString("en-IN",{month:"short",timeZone:"UTC"}),long:dt(m+"-01").toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})}});
+ bars.push({id,items,name,col});
+ const L=items[items.length-1],pm=prevM(L.m+"-01").slice(0,7),p=sum(rows,pm+"-01",L.full?lastDay(pm):prevM(L.e)),pv=p&&(key==2?p.a:p.u),mo=L.long.split(" ")[0],sub=L.full?"":" · to "+fmtD(L.e);
+ return `<div class="card"><h3>${name}: last 6 months</h3><div class="mut">Monthly total of ${name.toLowerCase()}</div>
+ <svg id="${id}" role="img" aria-label="${name} by month, last 6 months"></svg><div class="tip mut" id="${id}tip">Hover over a month to see the value</div>
+ <div class="tiles" style="grid-template-columns:1fr"><div class="tile"><small>${mo} ${name}${sub}</small><b style="color:var(${col})">${num(L.v)}</b><div>${delta(L.v,pv)} <span class="mut">vs same days last month</span></div></div></div>
+ ${key==1?'<div class="mut" style="margin-top:8px">Unique students is the sum of daily unique counts, so a student active on several days is counted more than once.</div>':""}</div>`;
+}
+function drawBars({id,items,name,col}){
+ const el=$(id),W=Math.max(el.clientWidth,260),H=240,L=46,B=28,T=30,R=8,n=items.length;
+ const max=Math.max(1,...items.map(i=>i.v)),step=Math.pow(10,Math.floor(Math.log10(max/4||1))),st=[1,2,5,10].map(k=>k*step).find(k=>k*4>=max),top=st*4;
+ const y=v=>T+(H-T-B)*(1-v/top),band=(W-L-R)/n,bw=Math.min(band*.55,70),bx=i=>L+band*i+(band-bw)/2;
+ const bar=(i,v)=>{const x=bx(i),h=Math.max(0,y(0)-y(v)),r=Math.min(5,h/2,bw/2),yy=y(v);return `<path class="b${i}" d="M${x} ${yy+h}V${yy+r}Q${x} ${yy} ${x+r} ${yy}H${x+bw-r}Q${x+bw} ${yy} ${x+bw} ${yy+r}V${yy+h}Z" fill="var(${col})"/>`};
+ let o="";for(let k=0;k<=4;k++)o+=`<line x1="${L}" x2="${W-R}" y1="${y(k*st)}" y2="${y(k*st)}" stroke="var(--line)"/><text x="${L-6}" y="${y(k*st)+4}" text-anchor="end">${kfmt(k*st)}</text>`;
+ items.forEach((it,i)=>{o+=bar(i,it.v)+`<text x="${bx(i)+bw/2}" y="${y(it.v)-6}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${kfmt(it.v)}</text><text x="${L+band*(i+.5)}" y="${H-8}" text-anchor="middle">${it.short}${it.full?"":" *"}</text>`});
+ o+=`<g id="${id}h" pointer-events="none"></g><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/>`;
+ el.setAttribute("viewBox",`0 0 ${W} ${H}`);el.innerHTML=o;
+ const hint="Hover over a month to see the value",reset=()=>{el.querySelectorAll("path").forEach(p=>p.style.opacity=1);$(id+"h").innerHTML="";$(id+"tip").textContent=hint};
+ el.onpointermove=el.onpointerdown=e=>{
+  const i=Math.floor((e.clientX-el.getBoundingClientRect().left-L)/band);if(i<0||i>=n)return reset();
+  const it=items[i],txt=num(it.v),w=txt.length*9+18;
+  el.querySelectorAll("path").forEach(p=>p.style.opacity=p.classList.contains("b"+i)?1:.3);
+  $(id+"h").innerHTML=`<rect x="${bx(i)+bw/2-w/2}" y="${y(it.v)-31}" width="${w}" height="25" rx="6" fill="var(--card)" stroke="var(${col})" stroke-width="2"/><text class="val" x="${bx(i)+bw/2}" y="${y(it.v)-13}" text-anchor="middle">${txt}</text>`;
+  $(id+"tip").innerHTML=`<b>${esc(it.long)}${it.full?"":" (to "+fmtD(it.e)+")"}</b><span class="chip" style="border-color:var(${col})">${esc(name)} <b>${txt}</b></span>`};
+ el.onpointerleave=e=>{if(e.pointerType!="touch")reset()};
+}
+function section(name,id,withBars){
+ const rows=data[name];
+ if(!rows||!rows.length||rows[0][0]>asof)return `<h2>${name}</h2><div class="card">No data loaded for this tab yet. Click <b>Refresh</b> to load it from Google Sheets.</div>`;
+ return `<h2>${name}</h2>`+kpis(rows)+trend(rows,id+"a")+'<div class="two">'+byMonth(rows,2,"Attempts: month vs month",id+"b")+byMonth(rows,1,"Unique students: month vs month",id+"c")+"</div>"+monthTable(rows)+(withBars?'<div class="two">'+monthBars(rows,id+"m",2,"Attempts","--s1")+monthBars(rows,id+"n",1,"Unique students","--s2")+"</div>":"")+weekTable(rows)+dodTable(rows);
+}
+function render(){
+ charts=[];bars=[];[0,1].forEach(i=>$("t"+i).setAttribute("aria-selected",i==tab));
+ let h="";
+ if(tab==0)h=section("DOD Attempt","o",true);
+ else{
+  h=card("Product comparison",table(["Product","Comparison","Attempts","Previous","Change","Unique students","Previous","Change"],PRODUCTS.map(n=>{const r=data[n];if(!r)return `<tr><td>${n}</td><td colspan="7" class="mut">Click Refresh to load</td></tr>`;return periods(r).map(p=>`<tr><td>${n}</td><td>${p.name}</td><td>${num(p.c&&p.c.a)}</td><td>${num(p.p&&p.p.a)}</td><td>${delta(p.c&&p.c.a,p.p&&p.p.a)}</td><td>${num(p.c&&p.c.u)}</td><td>${num(p.p&&p.p.u)}</td><td>${delta(p.c&&p.c.u,p.p&&p.p.u)}</td></tr>`).join("")}).join("")));
+  h+='<div class="bar">'+PRODUCTS.map((n,i)=>`<button data-p="${i}" aria-pressed="${i==product}" style="${i==product?"border-color:var(--brand);color:var(--brand);font-weight:600":""}">${n}</button>`).join("")+"</div>"+section(PRODUCTS[product],"p");
+ }
+ $("main").innerHTML=h;charts.forEach(draw);bars.forEach(drawBars);
+ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{product=+b.dataset.p;render()});
+}
+function setStatus(extra){$("status").innerHTML=esc(extra||("Last updated: "+updated))+(errMsg?` <span class="err">${esc(errMsg)}</span>`:"")}
+
+// ---- Dates, CSV and sheet parsing ----
+function parseDate(v){
+ if(v==null||v==="")return null;
+ if(v instanceof Date&&!isNaN(v))return iso(new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate())));
+ if(typeof v=="number")return v>40000&&v<60000?iso(new Date(Math.round((v-25569)*864e5))):null;
+ const s=String(v).trim();let m;
+ if(m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/))return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+ if(m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ if(/[A-Za-z]/.test(s)&&/\d{4}/.test(s)){const d=new Date(s);if(!isNaN(d))return iso(new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())))}
+ return null;
+}
+function parseCSV(t){const rows=[];let r=[],c="",q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);rows.push(r);r=[];c=""}else c+=ch}
+ if(c!==""||r.length){r.push(c);rows.push(r)}return rows}
+// Month blocks repeat as: date | unique_students | attempts | blank gap. Found by structure, so headers do not matter.
+function parseGrid(g){
+ const out={},w=Math.max(0,...g.map(r=>r.length));
+ for(let j=0;j<w;j++){
+  const hits=[];
+  g.forEach(r=>{const d=parseDate(r[j]),u=r[j+1],a=r[j+2];
+   if(d&&u!==""&&u!=null&&a!==""&&a!=null&&isFinite(u)&&isFinite(a))hits.push([d,+u,+a])});
+  if(hits.length>=3){hits.forEach(h=>out[h[0]]=h);j+=2}
+ }
+ return Object.values(out).sort((a,b)=>a[0]<b[0]?-1:1);
+}
+async function fetchTab(name){
+ const q=encodeURIComponent(name),t=Date.now();
+ const urls=[`https://docs.google.com/spreadsheets/d/${CFG.id}/gviz/tq?tqx=out:csv&headers=0&sheet=${q}&_=${t}`,`/api/sheet?name=${q}&_=${t}`];
+ let last;
+ for(const u of urls){try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);const rows=parseGrid(parseCSV(await r.text()));if(!rows.length)throw new Error("no rows found");return rows}catch(e){last=e}}
+ throw last;
+}
+async function refresh(){
+ if(busy)return;busy=true;$("refresh").disabled=true;$("refresh").textContent="Refreshing…";setStatus("Fetching the latest data from Google Sheets…");
+ const res=await Promise.allSettled(CFG.tabs.map(fetchTab)),bad=[];let ok=0;
+ res.forEach((r,i)=>{if(r.status=="fulfilled"){data[CFG.tabs[i]]=r.value;ok++}else bad.push(CFG.tabs[i])});
+ if(ok){updated=new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+" (live from Google Sheets)";try{localStorage.setItem(KEY,JSON.stringify({data,updated}))}catch(e){}}
+ errMsg=bad.length?(ok?"Could not refresh: "+bad.join(", ")+".":"Could not reach Google Sheets. Share the sheet as “Anyone with the link can view”, then click Refresh. Showing the last saved data."):"";
+ busy=false;$("refresh").disabled=false;$("refresh").textContent="↻ Refresh";setAsof();render();setStatus();
+}
+function setAsof(){
+ const all=Object.values(data).flat().map(r=>r[0]).sort();if(!all.length)return;
+ const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ if(!(userAsof&&asof>=all[0]&&asof<=all[all.length-1]))asof=all.filter(d=>d<today).pop()||all[all.length-1];
+ $("asof").value=asof;$("asof").min=all[0];$("asof").max=all[all.length-1];
+}
+$("file").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const wb=XLSX.read(await f.arrayBuffer()),found=[];
+  for(const n of CFG.tabs){const s=wb.SheetNames.find(x=>x.trim().toLowerCase()==n.toLowerCase());
+   const rows=s?parseGrid(XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:true,defval:null})):[];
+   if(rows.length){data[n]=rows;found.push(n)}}
+  if(!found.length)throw 0;
+  updated="uploaded file ("+found.join(", ")+")";errMsg="";
+  try{localStorage.setItem(KEY,JSON.stringify({data,updated}))}catch(_){}
+  setAsof();render();setStatus();
+ }catch(_){errMsg="Could not read that file. Upload the .xlsx download of the Guidely Dashboard sheet.";setStatus()}
+ e.target.value="";
+};
+$("asof").onchange=e=>{if(e.target.value){asof=e.target.value;userAsof=true;render()}};
+$("refresh").onclick=refresh;
+[0,1].forEach(i=>$("t"+i).onclick=()=>{tab=i;render()});
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{charts.forEach(draw);bars.forEach(drawBars)},150)});
+
+// ---- Light / dark mode ----
+const root=document.documentElement,mq=matchMedia("(prefers-color-scheme: dark)");
+const isDark=()=>root.dataset.theme?root.dataset.theme=="dark":mq.matches;
+const label=()=>$("theme").textContent=isDark()?"☀ Light mode":"☾ Dark mode";
+try{const th=localStorage.getItem("guidely-theme");if(th)root.dataset.theme=th}catch(e){}
+$("theme").onclick=()=>{root.dataset.theme=isDark()?"light":"dark";try{localStorage.setItem("guidely-theme",root.dataset.theme)}catch(e){}label()};
+new MutationObserver(label).observe(root,{attributes:true,attributeFilter:["data-theme"]});mq.addEventListener("change",label);label();
+
+setAsof();render();setStatus();
+refresh();
+</script>
+</body></html>
