@@ -316,17 +316,20 @@ function dodTableS(rows){
 function sectionS(){
  const rows=data["Signup"];
  if(!rows||!rows.length||rows[0][0]>asof)return `<div class="sec"><h2>Signup Data</h2></div><div class="card load">No signup data yet. Click Refresh to load the Signup tab from Google Sheets.</div>`;
- const r=rows.filter(x=>x[0]>=from&&x[0]<=asof),lb=r.map(x=>fmtD(x[0]));
- return `<div class="sec"><h2>Signup Data</h2><span>Data till ${fmtDY(asof)}</span></div>`+kpiRowS(rows)+cmpRowS(rows)+insightsS(rows)+
+ return withEff(rows,()=>{const r=rows.filter(x=>x[0]>=from&&x[0]<=asof),lb=r.map(x=>fmtD(x[0]));
+ return `<div class="sec"><h2>Signup Data</h2><span>${dataTill()}</span></div>`+kpiRowS(rows)+cmpRowS(rows)+insightsS(rows)+
   '<div class="two">'+chart({title:"Daily signups",sub:rng(from,asof)+" · total, App and Web",labels:lb,id:"sa",area:[0],series:[{name:"Signups",col:"--s1",v:r.map(x=>x[1])},{name:"App",col:"--s2",v:r.map(x=>x[2])},{name:"Web",col:"--s3",v:r.map(x=>x[3])}]})+
   stackCard({title:"Channel mix by day",sub:rng(from,asof)+" · App, Web and Unknown source",id:"sb",labels:lb,series:[{name:"App",col:"--s2",v:r.map(x=>x[2])},{name:"Web",col:"--s3",v:r.map(x=>x[3])},{name:"Unknown source",col:"--mut",v:r.map(x=>x[4])}]})+"</div>"+
   '<div class="two">'+byMonth(rows,1,"Signups: month vs month","sc")+monthBars(rows,"sd",c=>c.s,"Signups","--s1","",sumS)+"</div>"+
-  '<div class="two">'+mixCard(rows)+weekdayCard(rows)+"</div>"+monthTableS(rows)+weekTableS(rows)+dodTableS(rows);
+  '<div class="two">'+mixCard(rows)+weekdayCard(rows)+"</div>"+monthTableS(rows)+weekTableS(rows)+dodTableS(rows);});
 }
+const todayIST=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+function withEff(rows,fn){const s=asof,last=rows[rows.length-1][0];if(last<asof)asof=last;try{return fn()}finally{asof=s}}
+const dataTill=()=>`Data till ${fmtDY(asof)}${asof==todayIST()?" · today is still in progress":""}`;
 function section(name,id,withBars){
  const rows=data[name];
  if(!rows||!rows.length||rows[0][0]>asof)return `<div class="sec"><h2>${name}</h2></div><div class="card load">No data for this tab yet. Click Refresh to load it from Google Sheets.</div>`;
- return `<div class="sec"><h2>${name}</h2><span>Data till ${fmtDY(asof)}</span></div>`+kpiRow(rows)+cmpRow(rows)+trend(rows,id+"a")+'<div class="two">'+byMonth(rows,2,"Attempts: month vs month",id+"b")+byMonth(rows,1,"Unique students: month vs month",id+"c")+"</div>"+monthTable(rows)+(withBars?'<div class="two">'+monthBars(rows,id+"m",c=>c.a,"Attempts","--s1","")+monthBars(rows,id+"n",c=>c.u,"Unique students","--s2","Unique students is the sum of daily unique counts, so a student active on several days is counted more than once.")+"</div>":"")+weekTable(rows)+dodTable(rows);
+ return withEff(rows,()=>`<div class="sec"><h2>${name}</h2><span>${dataTill()}</span></div>`+kpiRow(rows)+cmpRow(rows)+trend(rows,id+"a")+'<div class="two">'+byMonth(rows,2,"Attempts: month vs month",id+"b")+byMonth(rows,1,"Unique students: month vs month",id+"c")+"</div>"+monthTable(rows)+(withBars?'<div class="two">'+monthBars(rows,id+"m",c=>c.a,"Attempts","--s1","")+monthBars(rows,id+"n",c=>c.u,"Unique students","--s2","Unique students is the sum of daily unique counts, so a student active on several days is counted more than once.")+"</div>":"")+weekTable(rows)+dodTable(rows));
 }
 function render(){
  charts=[];bars=[];stacks=[];[0,1,2].forEach(i=>$("t"+i).setAttribute("aria-selected",i==tab));
@@ -335,7 +338,7 @@ function render(){
  if(tab==0)h=section("DOD Attempt","o",true);
  else if(tab==2)h=sectionS();
  else{
-  h=card("Product comparison","Latest day, last 7 days and month to date, each against its previous period",table(["Product","Comparison","Attempts","Previous","Change","Unique students","Previous","Change"],PRODUCTS.map(n=>{const r=data[n];if(!r)return `<tr><td>${n}</td><td colspan="7" class="mut">Click Refresh to load</td></tr>`;return periods(r).map(p=>`<tr><td>${n}</td><td>${p.name}</td><td>${num(p.c&&p.c.a)}</td><td>${num(p.p&&p.p.a)}</td><td>${delta(p.c&&p.c.a,p.p&&p.p.a)}</td><td>${num(p.c&&p.c.u)}</td><td>${num(p.p&&p.p.u)}</td><td>${delta(p.c&&p.c.u,p.p&&p.p.u)}</td></tr>`).join("")}).join("")));
+  h=card("Product comparison","Latest day, last 7 days and month to date, each against its previous period",table(["Product","Comparison","Attempts","Previous","Change","Unique students","Previous","Change"],PRODUCTS.map(n=>{const r=data[n];if(!r)return `<tr><td>${n}</td><td colspan="7" class="mut">Click Refresh to load</td></tr>`;return withEff(r,()=>periods(r)).map(p=>`<tr><td>${n}</td><td>${p.name}</td><td>${num(p.c&&p.c.a)}</td><td>${num(p.p&&p.p.a)}</td><td>${delta(p.c&&p.c.a,p.p&&p.p.a)}</td><td>${num(p.c&&p.c.u)}</td><td>${num(p.p&&p.p.u)}</td><td>${delta(p.c&&p.c.u,p.p&&p.p.u)}</td></tr>`).join("")}).join("")));
   h+='<div class="seg">'+PRODUCTS.map((n,i)=>`<button data-p="${i}" aria-pressed="${i==product}">${n}</button>`).join("")+"</div>"+section(PRODUCTS[product],"p");
  }
  $("main").innerHTML=h;charts.forEach(draw);bars.forEach(drawBars);stacks.forEach(drawStack);
@@ -365,7 +368,7 @@ function parseGrid(g){
   const hits=[];
   g.forEach(r=>{const d=parseDate(r[j]),u=cn(r[j+1]),a=cn(r[j+2]);
    if(d&&isFinite(u)&&isFinite(a))hits.push([d,u,a])});
-  if(hits.length>=3){hits.forEach(h=>out[h[0]]=h);j+=2}
+  if(hits.length>=1){hits.forEach(h=>out[h[0]]=h);j+=2}
  }
  return Object.values(out).sort((a,b)=>a[0]<b[0]?-1:1);
 }
@@ -377,7 +380,7 @@ function parseSignup(g){
  for(let j=0;j<w;j++){
   const hits=[];
   g.forEach(r=>{const d=parseDate(r[j],mdy),s=cn(r[j+1]);if(d&&isFinite(s)){const z=k=>{const v=cn(r[j+k]);return isFinite(v)?v:0};hits.push([d,s,z(2),z(3),z(4)])}});
-  if(hits.length>=3&&(!best||hits.length>best.length))best=hits;
+  if(hits.length>=1&&(!best||hits.length>best.length))best=hits;
  }
  const out={};(best||[]).forEach(h=>out[h[0]]=h);
  return Object.values(out).sort((a,b)=>a[0]<b[0]?-1:1);
@@ -401,7 +404,7 @@ async function refresh(){
 function setRange(){
  const all=Object.values(data||{}).flat().map(r=>r[0]).sort();if(!all.length)return;
  const mn=all[0],mx=all[all.length-1],today=new Date(Date.now()+19800000).toISOString().slice(0,10);
- if(!(userRange&&asof>=mn&&asof<=mx&&from>=mn&&from<=asof)){asof=all.filter(d=>d<today).pop()||mx;from=add(asof,-29);if(from<mn)from=mn}
+ if(!(userRange&&asof>=mn&&asof<=mx&&from>=mn&&from<=asof)){asof=mx;from=add(asof,-29);if(from<mn)from=mn}
  $("from").value=from;$("to").value=asof;$("from").min=$("to").min=mn;$("from").max=$("to").max=mx;
  const n=Math.round((dt(asof)-dt(from))/864e5)+1;document.querySelectorAll("#presets button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r==n));
 }
